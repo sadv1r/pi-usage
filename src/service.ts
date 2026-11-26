@@ -50,7 +50,7 @@ export async function queryAccount(account: Account, config: Config, ctx: Extens
   try {
     signal.throwIfAborted();
     const cancelled = new Promise<never>((_resolve, reject) => {
-      onAbort = () => reject(new UsageError("error", "查询超时或已取消。"));
+      onAbort = () => reject(new UsageError("error", "The query timed out or was cancelled."));
       signal.addEventListener("abort", onAbort, { once: true });
       if (signal.aborted) onAbort();
     });
@@ -68,7 +68,7 @@ export async function queryAccount(account: Account, config: Config, ctx: Extens
     // Offline fallback only; never refresh auth a second time after a failure.
     if (!result.auth && isApiAccount(ctx, account)) result.auth = "api";
     return { ...result, status: error instanceof UsageError ? error.status : "error",
-      message: error instanceof UsageError ? error.message : "查询失败；请检查配置与认证（为保护凭据，不显示原始异常）。",
+      message: error instanceof UsageError ? error.message : "Query failed. Check configuration and authentication. Raw errors are hidden to protect credentials.",
       checkedAt: new Date().toISOString() };
   } finally {
     if (onAbort) signal.removeEventListener("abort", onAbort);

@@ -2,107 +2,107 @@
 
 Account balances, subscription quotas, and per-model session costs for the [Pi coding agent](https://pi.dev).
 
-输入 `/usage` 开关简洁的底部余额状态栏；用 `/usage query` 在可滚动面板中查看账户详情和分模型会话用量。
+Run `/usage` to toggle a compact balance status line at the bottom of the UI. Run `/usage query` to view account details and per-model session usage in a scrollable panel.
 
-- 自动复用 Pi 认证，也支持多个账户、独立环境变量凭据和声明式 HTTP JSON 查询。
-- 明确区分货币余额、API key 预算、订阅配额和会话估算费用。
-- 按需、事件驱动查询，不调用模型、不轮询、不把结果写入会话或模型上下文。
-- 每个账户有总超时，最多 4 路并发；不展示原始响应和可能含密钥的异常。
+- Reuses Pi authentication automatically and supports multiple accounts, credentials from dedicated environment variables, and declarative HTTP JSON queries.
+- Distinguishes monetary balances, API key budgets, subscription quotas, and estimated session costs.
+- Queries on demand and in response to events. It does not call models, poll, or write results to the session or model context.
+- Applies one overall timeout per account and queries up to four accounts concurrently. Raw responses and exceptions that may contain credentials are never displayed.
 
-**要求：Pi >= 1.5.0、Node.js >= 22.19。** 使用 `@earendil-works` 发行版，未验证旧版 `@mariozechner` 的兼容性。
+**Requirements: Pi >= 1.5.0 and Node.js >= 22.19.** This package targets the `@earendil-works` distribution. Compatibility with the legacy `@mariozechner` distribution has not been verified.
 
-> 已进行类型、运行时模拟与打包检查，未使用真实账户验证提供商接口。实验性、非公开接口可能随账户权限、地区或服务端更新失效；请与官方控制台核对。
+> Type checks, simulated runtime checks, and package checks have been performed. Provider APIs have not been verified with real accounts. Experimental and private APIs may stop working because of account permissions, region, or server-side changes. Compare results with the provider's official console.
 
-## 安装
+## Installation
 
-推荐从 npm 安装：
+Install from npm:
 
 ```bash
 pi install npm:pi-usage-balances
 ```
 
-也可从 GitHub 安装：
+Or install from GitHub:
 
 ```bash
 pi install git:github.com/pureSaviour/pi-usage
 ```
 
-选择一种安装方式即可，然后重启 Pi，或执行 `/reload`。不要同时启用其他注册 `/usage` 命令的扩展。
+Choose one installation method, then restart Pi or run `/reload`. Do not enable another extension that also registers the `/usage` command.
 
-本地开发可用 `pi -e ./src/index.ts` 临时加载，或通过 `pi install /absolute/path/to/pi-usage` 安装。TypeScript 由 Pi 加载，无需构建。
+For local development, load the extension temporarily with `pi -e ./src/index.ts`, or install it with `pi install /absolute/path/to/pi-usage`. Pi loads the TypeScript directly; no build step is required.
 
-npm 包名为 **[`pi-usage-balances`](https://www.npmjs.com/package/pi-usage-balances)**。npm 上的 `pi-usage` 属于其他项目，不是本插件。
+The npm package is **[`pi-usage-balances`](https://www.npmjs.com/package/pi-usage-balances)**. The `pi-usage` name on npm belongs to another project.
 
-## 命令
+## Commands
 
-| 命令 | 行为 |
+| Command | Behavior |
 | --- | --- |
-| `/usage` | 开关当前会话的底部状态栏，默认关闭 |
-| `/usage on`、`/usage off` | 显式开启、关闭 |
-| `/usage refresh` | 立即刷新已开启的状态栏 |
-| `/usage query` | 详细查询当前模型对应的账户 |
-| `/usage all` | 查询全部发现的账户 |
-| `/usage <账户ID或提供商ID>` | 查询指定账户或提供商 |
-| `/usage list` | 列出账户和内置适配器，不查询网络 |
-| `/usage clear` | 取消详细查询并清除查询提示，不关闭状态栏 |
-| `/usage help` | 查看帮助和实际配置路径 |
+| `/usage` | Toggle the status line for the current session; disabled by default |
+| `/usage on`, `/usage off` | Explicitly enable or disable the status line |
+| `/usage refresh` | Refresh the enabled status line immediately |
+| `/usage query` | Query accounts for the current model in detail |
+| `/usage all` | Query every discovered account |
+| `/usage <account-id-or-provider-id>` | Query a specific account or provider |
+| `/usage list` | List accounts and built-in adapters without making network requests |
+| `/usage clear` | Cancel the detailed query and clear its message without disabling the status line |
+| `/usage help` | Show help and the effective configuration path |
 
-详细结果支持 `↑↓`、`PgUp/PgDn`、`Home/End`，用 `Enter/Esc` 关闭。按终端宽度自动换行，不受字符串 widget 的 10 行限制。RPC 通过 UI 通知返回详情；无 UI 模式输出到 stderr，不混入 JSON stdout。
+Detailed results support `↑↓`, `PgUp/PgDn`, and `Home/End`; close them with `Enter/Esc`. Text wraps to the terminal width and is not subject to the 10-line limit of a string widget. RPC returns details through a UI notification. Non-UI mode writes to stderr without mixing text into JSON stdout.
 
-### 状态栏
+### Status line
 
 ```text
-DeepSeek · 余额 12.5 CNY
+DeepSeek · Balance 12.5 CNY
 ```
 
-只显示一个账户名和主要余额；没有货币余额时显示首个配额的剩余比例或数量。不显示模型 ID、时间或重复的充值/赠送分项，也不替换 Pi 默认 footer。其他扩展若完全自定义 footer，需自行渲染 Pi 的 extension statuses。
+The status line shows one account name and its primary balance. If no monetary balance exists, it shows the first quota's remaining percentage or amount. It omits model IDs, timestamps, and duplicate topped-up or granted balance components. It does not replace Pi's default footer. Extensions that fully replace the footer must render Pi extension statuses themselves.
 
-开启、切换模型时立即查询；模型回复完全结束后，距上次尝试至少 60 秒才刷新。空闲时不轮询。关闭、切换模型或退出会话会取消相应请求，迟到结果不会覆盖新状态。
+The extension queries immediately when enabled or when the model changes. After a model response finishes, it refreshes only if at least 60 seconds have passed since the previous attempt. It does not poll while idle. Disabling the status line, changing models, or ending the session cancels the relevant request, and late results cannot overwrite newer state.
 
-同一提供商有多个查询账户时，状态栏只查询第一个匹配账户。值是最近一次查询结果，不是实时余额；开关不持久化，重启、切换会话或 `/reload` 后恢复关闭。
+When multiple query accounts use the same provider, the status line queries only the first matching account. The displayed value is the latest query result, not a live balance. The toggle is not persistent and resets to disabled after a restart, session change, or `/reload`.
 
-### 会话费用
+### Session costs
 
-详细查询为已确认使用 API 凭据的账户显示当前会话、当前分支的用量：
+Detailed queries show usage from the current session and current branch for accounts confirmed to use API credentials:
 
-- 按 provider/model 聚合 assistant 消息和独立 `usage` 记录，列出费用、调用次数以及输入、输出、缓存读写 tokens。
-- 只使用 Pi 已记录的 `usage.cost.total`，以 USD 显示；不猜测缺失的费用。压缩摘要等没有 provider/model 归属的记录不纳入统计。
-- 默认是 Pi 价格表估算，**不是提供商账单，不能直接从账户余额中扣减**。提供商上报和混合费用会分别标注来源。
-- 余额查询失败但 API 认证类型明确时仍显示会话用量；OAuth 账户不显示金额会话用量。无法确认认证类型时不猜测。
-- Pi 不记录每次调用实际用了哪一个 API key。同一 provider 下多个 API 账户会显示该 provider 的同一份会话用量，不能据此拆分账户消费。
+- Assistant messages and standalone `usage` entries are grouped by provider and model. Results include cost, call count, and input, output, cache-read, and cache-write tokens.
+- Only Pi's recorded `usage.cost.total` is used and displayed in USD. Missing costs are not inferred. Entries such as compaction summaries without a provider and model are excluded.
+- By default this is a Pi price-table estimate, **not a provider bill and not an amount that can be subtracted directly from the account balance**. Provider-reported and mixed costs are labeled separately.
+- Session usage remains visible when a balance query fails but the API credential type is known. Monetary session usage is not shown for OAuth accounts. Unknown credential types are not guessed.
+- Pi does not record which API key handled each call. Multiple API accounts for one provider therefore show the same provider-level session usage; the extension cannot divide costs among those accounts.
 
-显示文本会移除圆括号中的补充内容，必要的费用来源保留为单独一行。
+Display text removes parenthetical asides. Required cost-source information remains on a separate line.
 
-## 内置适配器
+## Built-in adapters
 
-这些是实现范围，不代表所有账户均已通过实测。
+This table describes the implementation scope. It does not imply that every adapter has been tested with every account type.
 
-| ID | 查询内容 | 主要限制 |
+| ID | Query result | Main limitation |
 | --- | --- | --- |
-| `deepseek` | 总余额、充值、赠送 | API key；币种由服务端返回 |
-| `openai` | 新 ChatGPT Plan Usage 的能力限制与官方用量页 | 暂无已核实的直接配额接口；普通 OpenAI API key 也不支持余额查询 |
-| `openai-codex` | 主/次窗口、附加窗口、额外积分 | 旧 Codex OAuth；实验性非公开接口 |
-| `anthropic` | Claude 5 小时、周及分组窗口 | 有查询权限的 OAuth；实验性非公开接口，普通 API key 不支持 |
-| `github-copilot` | 服务端返回的订阅配额类别 | 原始 GitHub OAuth token；实验性非公开接口；自定义 Enterprise 域需自定义查询 |
-| `kimi-coding` | 5 小时、周、月配额或旧版窗口 | Kimi Code key/OAuth；实验性接口 |
-| `openrouter` | 账户 credits、API key 预算 | 权限决定范围；credits 失败时保留可用的 key 预算 |
-| `moonshotai`、`moonshotai-cn` | 可用、现金、代金券余额 | 国际区 USD、中国区 CNY 的 API key |
-| `zai`、`zai-coding-cn` | Coding Plan 窗口百分比和计数 | 国际区、中国区；实验性非公开接口，不猜测周期 |
-| `minimax`、`minimax-cn` | Coding Plan 当前窗口和周窗口 | 国际区、中国区 Coding Plan key；不代表 API 充值余额 |
-| `vercel-ai-gateway` | 网关可用余额 | AI Gateway key |
-| `siliconflow` | 总余额、充值、赠送 | 中国区 API key |
+| `deepseek` | Total, topped-up, and granted balances | API key; currency comes from the provider |
+| `openai` | Capability guidance and the official usage page for new ChatGPT Plan Usage credentials | No verified direct quota API; standard OpenAI API keys do not support balance queries |
+| `openai-codex` | Primary, secondary, and additional windows plus extra credits | Legacy Codex OAuth; experimental private API |
+| `anthropic` | Claude five-hour, weekly, and grouped windows | OAuth with query permission; experimental private API; standard API keys unsupported |
+| `github-copilot` | Subscription quota categories returned by the service | Original GitHub OAuth token; experimental private API; custom Enterprise domains require a custom query |
+| `kimi-coding` | Five-hour, weekly, monthly, or legacy windows | Kimi Code key or OAuth; experimental API |
+| `openrouter` | Account credits and API key budget | Scope depends on permissions; a usable key budget is retained if the credits query fails |
+| `moonshotai`, `moonshotai-cn` | Available, cash, and voucher balances | API key; international accounts use USD and China accounts use CNY |
+| `zai`, `zai-coding-cn` | Coding Plan window percentages and counts | International and China endpoints; experimental private API; periods are not inferred |
+| `minimax`, `minimax-cn` | Current and weekly Coding Plan windows | International and China Coding Plan keys; not the standard API funds balance |
+| `vercel-ai-gateway` | Available gateway balance | AI Gateway key |
+| `siliconflow` | Total, topped-up, and granted balances | China API key |
 
-**新旧 OpenAI 认证不混用。** 新 `openai` 登录的令牌面向 `api.openai.com/v1`，不能用来查询旧 Codex 的 `wham/usage`。插件会停止这类请求，提示前往 [ChatGPT Settings → Usage](https://chatgpt.com/settings/usage)，不会要求为此重新登录、交换令牌或回退到另一账户。已单独登录旧 Codex 时，可显式查询 `/usage openai-codex`；其窗口不代表新授权的配额，也不是 ChatGPT 网页全部模型的消息限额。
+**New and legacy OpenAI authentication are not interchangeable.** Tokens from the new `openai` login target `api.openai.com/v1` and cannot query the legacy Codex `wham/usage` endpoint. The extension stops such requests and directs you to [ChatGPT Settings → Usage](https://chatgpt.com/settings/usage). It does not ask you to log in again, exchange the token, or fall back to another account. If legacy Codex is logged in separately, query it explicitly with `/usage openai-codex`. Its windows do not represent the new authorization's quota or message limits for every model on the ChatGPT website.
 
-Google/Gemini、Bedrock、Vertex、Azure 及其他未内置的服务会明确显示不支持。推理凭据不等于组织级账单权限，可用自定义 HTTP 查询接入确有权限的数据源。
+Google/Gemini, Bedrock, Vertex, Azure, and other providers without built-in adapters return an explicit unsupported result. Inference credentials do not imply organization-level billing permissions. Use a custom HTTP query only for a data source you are authorized to access.
 
-内置查询只使用固定的官方地址，不从模型 baseUrl 推导。第三方中转、私有部署和特殊域名应使用自定义查询，避免把中转 key 发给不相关的官方接口。
+Built-in queries use fixed official endpoints and never derive an endpoint from a model's `baseUrl`. Use a custom query for third-party relays, private deployments, and special domains so that relay keys are not sent to unrelated official APIs.
 
-## 配置
+## Configuration
 
-默认读取 `~/.pi/agent/pi-usage.json`，路径通过 Pi 的 `getAgentDir()` 获取。可用 `PI_USAGE_CONFIG` 指定其他可信文件；相对路径按启动工作目录解析。不读取项目级配置。
+The extension reads `~/.pi/agent/pi-usage.json` by default, using Pi's `getAgentDir()` to find the agent directory. Set `PI_USAGE_CONFIG` to another trusted file. Relative paths resolve from the process working directory. Project-level configuration is not read.
 
-每次查询重新读取配置，修改后无需 reload。基础示例见 [examples/pi-usage.json](examples/pi-usage.json)。
+Configuration is reloaded for every query, so edits do not require `/reload`. See [examples/pi-usage.json](examples/pi-usage.json) for the minimal configuration.
 
 ```json
 {
@@ -113,7 +113,7 @@ Google/Gemini、Bedrock、Vertex、Azure 及其他未内置的服务会明确显
     { "id": "deepseek-personal", "provider": "deepseek" },
     {
       "id": "deepseek-work",
-      "name": "DeepSeek 工作账户",
+      "name": "DeepSeek work account",
       "provider": "deepseek",
       "tokenEnv": "DEEPSEEK_WORK_API_KEY"
     }
@@ -121,19 +121,19 @@ Google/Gemini、Bedrock、Vertex、Azure 及其他未内置的服务会明确显
 }
 ```
 
-- `tokenEnv`：指定时只用该环境变量，不回退到 Pi；不负责刷新环境变量中的 OAuth token。未指定时使用 Pi 认证解析。
-- `name`：显示名；不读取或推测真实的账户身份。
-- `adapter`：默认等于 provider。自定义 Pi 提供商可配置 `"adapter": "siliconflow"` 等。
-- `enabled: false`：禁用该账户。
-- `disabledProviders`：仅禁用自动发现；显式账户仍按自身 enabled 控制。
-- 显式账户替代同一 provider 的自动账户，包括禁用账户，避免重复查询。
-- 当前模型查询只匹配当前 provider：优先同名账户 ID，否则选择该 provider 全部启用账户。指定目标时优先精确账户 ID，再按 provider 匹配。
-- ID 只能以字母或数字起头，后续允许字母、数字、下划线、点和连字符；不得重复或使用命令保留字。
-- `timeoutMs` 默认 15000，允许 1000–60000 的整数，覆盖认证和账户查询。未知字段会报错。自动发现按提供商去重，最多 4 个账户并发。
+- `tokenEnv`: when set, only this environment variable is used; Pi authentication is not a fallback. OAuth tokens stored in environment variables are not refreshed.
+- `name`: display name. The extension neither reads nor infers the account owner's identity.
+- `adapter`: defaults to the provider. A custom Pi provider can select an adapter such as `"adapter": "siliconflow"`.
+- `enabled: false`: disables this account.
+- `disabledProviders`: disables automatic discovery only. Explicit accounts still follow their own `enabled` setting.
+- An explicit account replaces automatic discovery for the same provider, including when the explicit account is disabled. This prevents duplicate queries.
+- A current-model query matches only the current provider. It prefers an account whose ID equals the provider ID, then selects all enabled accounts for that provider. An explicit target first matches an exact account ID, then a provider ID.
+- IDs must start with a letter or digit. Remaining characters may be letters, digits, underscores, periods, or hyphens. IDs must be unique and cannot use command-reserved words.
+- `timeoutMs` defaults to 15000 and accepts integer values from 1000 through 60000. The timeout covers authentication and the account query. Unknown fields are errors. Automatic discovery deduplicates providers, and at most four accounts are queried concurrently.
 
-## 自定义 HTTP 查询
+## Custom HTTP queries
 
-完整示例见 [examples/custom-http.json](examples/custom-http.json)。示例默认禁用，需替换 URL、字段路径并启用；示例域名不是真实服务。
+See [examples/custom-http.json](examples/custom-http.json) for a complete example. It is disabled by default; replace its URL and field paths before enabling it. The example domain is not a real service.
 
 ```json
 {
@@ -150,7 +150,7 @@ Google/Gemini、Bedrock、Vertex、Azure 及其他未内置的服务会明确显
       "success": { "path": "code", "equals": 0 },
       "metrics": [{
         "kind": "balance",
-        "label": "账户余额",
+        "label": "Account balance",
         "remaining": { "path": "data.balance" },
         "unit": { "value": "CNY" }
       }]
@@ -159,44 +159,44 @@ Google/Gemini、Bedrock、Vertex、Azure 及其他未内置的服务会明确显
 }
 ```
 
-### 请求
+### Request
 
-- `method` 为 GET 或 POST，默认 GET。POST `body` 为 JSON，GET 不允许 body。
-- URL、请求头和 JSON body 的字符串支持 `${env:NAME}`；`${token}` 引用 tokenEnv 或显式授权的 Pi token。
-- **向自定义地址发送 Pi token 必须设置 `request.usePiAuth: true`，并在 headers 中自行引用 `${token}`。** 不自动复制 Pi 认证头。
-- 可不用 Pi/tokenEnv，改用 header 中的环境变量配置独立查询密钥或 Cookie；此时不假定模型调用使用同一认证类型。
-- 仅允许 HTTPS；禁止 URL 用户名、密码、片段以及自动重定向。调试用 `allowHttp: true` 会允许任意 HTTP 地址，勿用于公网密钥传输。
-- 每个响应最多 1 MiB；单个指标映射最多遍历 100 项；每个账户最多 100 个指标映射。
+- `method` is `GET` or `POST` and defaults to `GET`. A POST `body` is JSON; GET requests cannot have a body.
+- Strings in the URL, headers, and JSON body support `${env:NAME}`. `${token}` refers to `tokenEnv` or an explicitly authorized Pi token.
+- **Sending a Pi token to a custom endpoint requires `request.usePiAuth: true`; reference `${token}` in the headers yourself.** Pi authentication headers are never copied automatically.
+- Instead of Pi authentication or `tokenEnv`, a header may reference an environment variable containing a separate query key or cookie. In that case the extension does not assume the model call used the same credential type.
+- HTTPS is required. URLs with a username, password, or fragment are rejected, as are redirects. `allowHttp: true` permits any HTTP endpoint for debugging; never use it to transmit public-network credentials.
+- Responses are limited to 1 MiB. One metric mapping may traverse at most 100 items, and one account may define at most 100 metric mappings.
 
-### 响应映射
+### Response mapping
 
-| 字段 | 含义 |
+| Field | Meaning |
 | --- | --- |
-| `kind`、`label` | 必填；kind 为 balance 或 quota |
-| `itemsPath` | 可选数组路径，为每项生成指标，其余路径相对此项 |
-| `remaining`、`used`、`limit` | 数量；balance 必须配置 remaining 和 unit |
-| `usedPercent`、`remainingPercent` | 百分数，25 表示 25%；同时配置时 usedPercent 优先 |
-| `unit` | 币种或 requests、tokens、credits 等单位 |
-| `resetAt`、`resetFormat` | 时间及格式；auto、seconds、milliseconds，默认 auto |
-| `unlimited` | 只有 JSON 布尔 true 表示不限量 |
+| `kind`, `label` | Required; `kind` is `balance` or `quota` |
+| `itemsPath` | Optional array path; emits one metric per item, with other paths resolved relative to that item |
+| `remaining`, `used`, `limit` | Amounts; balances require `remaining` and `unit` |
+| `usedPercent`, `remainingPercent` | Percentages where 25 means 25%; `usedPercent` wins when both are present |
+| `unit` | Currency or a unit such as `requests`, `tokens`, or `credits` |
+| `resetAt`, `resetFormat` | Reset time and format; `auto`, `seconds`, or `milliseconds`; defaults to `auto` |
+| `unlimited` | Only the JSON boolean `true` means unlimited |
 
-每个字段是 `{ "path": "data.balance" }` 或 `{ "value": "CNY" }`，二选一。可加 `scale`，如 0.01 将分转为元、100 将比例转成百分数。路径支持 `data.windows[0].remaining` 和根路径 `$`，不是完整 JSONPath，不支持脚本、表达式或 eval。
+Each field is either `{ "path": "data.balance" }` or `{ "value": "CNY" }`. Add `scale` to transform a value, such as `0.01` to convert cents to currency units or `100` to convert a ratio to a percentage. Paths support forms such as `data.windows[0].remaining` and the root path `$`. They are not full JSONPath and do not support scripts, expressions, or `eval`.
 
-配额有数量与 limit 时会推导另一项及百分比；只返回百分比时不虚构绝对额度。0 是有效值，缺失字段不是 0；无有效指标会报错，不冒充成功。
+For quotas with an amount and limit, the extension derives the other amount and percentage when possible. A percentage-only response does not invent an absolute allowance. Zero is valid; a missing field is not zero. A response with no valid metrics is an error, not a successful empty result.
 
-建议配置 `response.success` 对业务码做严格相等检查，失败不解析余额。`response.plan` 可映射套餐名。
+Configure `response.success` to compare application-level status codes strictly before parsing balances. `response.plan` may map a plan name.
 
-## 凭据与隐私
+## Credentials and privacy
 
-- Pi 公共认证解析可能正常刷新并保存 OAuth；插件本身不维护登录文件。超时会停止等待和后续查询，但无法中断 Pi 未提供取消接口的认证刷新。
-- Copilot 特例：只读 Pi 存储的原始 GitHub OAuth token，不用短期推理 token 查配额。
-- 不扫描浏览器 Cookie、不执行自定义 Shell/脚本。Pi 配置的 secret-manager key 命令仍可能由 Pi 自己执行。
-- 自定义配置是敏感授权边界：usePiAuth、tokenEnv、环境变量模板会把凭据交给配置的目标地址，只能使用可信地址和配置文件。
-- 不显示原始响应、HTTP 错误正文或认证/网络原始异常。外部显示文本会过滤终端控制字符。
-- 结果不通过 `sendMessage` 或 `appendEntry` 持久化；终端录屏、RPC 客户端和 stderr 重定向仍可能留存显示内容。
-- 会话用量仅在显式详细查询时读取；不额外收集提示、回复或工具内容。关闭会话或卸载时取消查询并关闭详情面板。
+- Pi's public authentication resolver may refresh and save OAuth credentials normally. The extension does not maintain login files. A timeout stops waiting and prevents the query from continuing, but it cannot interrupt an authentication refresh when Pi exposes no cancellation API.
+- Copilot is a special case: the extension reads Pi's stored original GitHub OAuth token instead of querying quotas with a short-lived inference token.
+- The extension does not scan browser cookies or execute custom shells or scripts. Pi may still run a configured secret-manager key command itself.
+- Custom configuration is a sensitive authorization boundary. `usePiAuth`, `tokenEnv`, and environment-variable templates send credentials to the configured destination. Use only trusted endpoints and configuration files.
+- Raw responses, HTTP error bodies, and raw authentication or network exceptions are not displayed. Terminal control characters are removed from external display text.
+- Results are not persisted with `sendMessage` or `appendEntry`. Terminal recordings, RPC clients, and stderr redirection may still retain displayed content.
+- Session usage is read only during an explicit detailed query. Prompts, responses, and tool content are not collected. Closing the session or unloading the extension cancels queries and closes the detail panel.
 
-## 开发与发布
+## Development and release
 
 ```bash
 npm ci --ignore-scripts
@@ -204,25 +204,25 @@ npm run check
 npm pack --dry-run
 ```
 
-仓库不包含真实凭据、生成产物或临时模拟测试文件。运行时没有额外 dependencies；Pi 提供的模块通过 peerDependencies 声明。
+The repository contains no real credentials, generated output, or temporary simulation files. Runtime has no additional dependencies; Pi-provided modules are declared as peer dependencies.
 
-Pi 官网 [Package Catalog](https://pi.dev/packages) 从 npm 发现带 `pi-package` 关键词的包。清单已配置该关键词、仓库地址和公开发布设置；npm 发布后仍需等待官网索引，**不代表获得官网人工推荐或置顶**。
+Pi's [Package Catalog](https://pi.dev/packages) discovers npm packages with the `pi-package` keyword. The package metadata includes that keyword, the repository URL, and public publishing settings. Publishing to npm does not imply official recommendation or featured placement, and catalog indexing may take time.
 
-维护者账户需先启用双因素认证，再登录并发布；发布时按 npm 提示完成验证：
+Maintainers must enable two-factor authentication before logging in and publishing. Complete npm verification when prompted:
 
 ```bash
 npm login
 npm publish --access public
 ```
 
-后续发布先更新 package.json 和 package-lock.json 中的版本号，再检查、提交并发布。npm 已发布的版本不能覆盖；安装无需等待 Pi 官网目录完成索引。
+For later releases, update the version in `package.json` and `package-lock.json`, then check, commit, and publish. Published npm versions cannot be overwritten. Installation does not depend on Package Catalog indexing.
 
-## 参考
+## References
 
-- [Pi 扩展文档](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) · [包分发文档](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md)
-- [OpenAI 用量查看](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions#tracking-usage) · [令牌受众与 scope](https://developers.openai.com/siwc/token-sharing-open-source/token-reference)
-- [DeepSeek 余额接口](https://api-docs.deepseek.com/api/get-user-balance) · [Moonshot 余额接口](https://platform.moonshot.ai/docs/api/balance)
-- [OpenRouter key 接口](https://openrouter.ai/docs/api-reference/api-keys/get-current-key) · [Vercel AI Gateway](https://ai-sdk.dev/providers/ai-sdk-providers/ai-gateway)
-- [CodexBar 的公开提供商协议资料](https://github.com/steipete/CodexBar/tree/main/Sources/CodexBarCore/Providers)：仅参考协议与字段语义，本项目独立实现，不依赖 CodexBar。
+- [Pi extension documentation](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/extensions.md) · [Package distribution documentation](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/packages.md)
+- [OpenAI usage tracking](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions#tracking-usage) · [Token audiences and scopes](https://developers.openai.com/siwc/token-sharing-open-source/token-reference)
+- [DeepSeek balance API](https://api-docs.deepseek.com/api/get-user-balance) · [Moonshot balance API](https://platform.moonshot.ai/docs/api/balance)
+- [OpenRouter key API](https://openrouter.ai/docs/api-reference/api-keys/get-current-key) · [Vercel AI Gateway](https://ai-sdk.dev/providers/ai-sdk-providers/ai-gateway)
+- [CodexBar's public provider protocol research](https://github.com/steipete/CodexBar/tree/main/Sources/CodexBarCore/Providers): used only as a reference for protocol and field semantics. This project is an independent implementation and does not depend on CodexBar.
 
-MIT License. 术语见 [GLOSSARY.md](GLOSSARY.md)。
+MIT License. See [GLOSSARY.md](GLOSSARY.md) for terminology.

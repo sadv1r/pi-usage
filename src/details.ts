@@ -26,8 +26,8 @@ export function createDetailsViewer(
       const page = wrapped.slice(scroll.scrollTop, scroll.scrollTop + height);
       const from = totalLines ? scroll.scrollTop + 1 : 0;
       const to = Math.min(totalLines, scroll.scrollTop + height);
-      if (footerRows > 0) page.push(theme.fg("dim", `${from}–${to} / ${totalLines} 行`));
-      if (footerRows > 1) page.push(theme.fg("muted", "↑↓ 滚动 · PgUp/PgDn 翻页 · Home/End 首尾 · Enter/Esc 关闭"));
+      if (footerRows > 0) page.push(theme.fg("dim", `${from}–${to} / ${totalLines} lines`));
+      if (footerRows > 1) page.push(theme.fg("muted", "↑↓ scroll · PgUp/PgDn page · Home/End jump · Enter/Esc close"));
       return page.map(line => truncateToWidth(line, columns));
     },
     handleInput(data) {

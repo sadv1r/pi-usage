@@ -4,14 +4,14 @@
   "accounts": [
     {
       "id": "deepseek-work",
-      "name": "DeepSeek 工作账户",
+      "name": "DeepSeek work account",
       "provider": "deepseek",
       "tokenEnv": "DEEPSEEK_WORK_API_KEY",
       "enabled": false
     },
     {
       "id": "my-gateway",
-      "name": "自建网关账户",
+      "name": "Self-hosted gateway account",
       "provider": "my-gateway",
       "enabled": false,
       "tokenEnv": "MY_GATEWAY_TOKEN",
@@ -34,7 +34,7 @@
         "metrics": [
           {
             "kind": "balance",
-            "label": "账户余额",
+            "label": "Account balance",
             "remaining": {
               "path": "data.balance"
             },
@@ -44,7 +44,7 @@
           },
           {
             "kind": "quota",
-            "label": "5 小时",
+            "label": "5 hours",
             "usedPercent": {
               "path": "data.windows.five_hour.used_ratio",
               "scale": 100
@@ -56,7 +56,7 @@
           },
           {
             "kind": "quota",
-            "label": "周限额",
+            "label": "Weekly limit",
             "remaining": {
               "path": "data.weekly.remaining"
             },

@@ -47,19 +47,19 @@ export class UsageStatus {
       if (current()) ctx.ui.setStatus(STATUS_KEY, message);
     };
     try {
-      show(model ? "余额查询中…" : "请先选择模型");
+      show(model ? "Querying balance…" : "Select a model first");
       if (!model) return;
       const config = await loadConfig();
       if (!current()) return;
       // The footer shows exactly one login/account: the first match for the
       // current provider. Use /usage query for all linked accounts.
       const account = selectAccounts(config, ctx)[0];
-      if (!account) { show("查询账户已禁用或未配置"); return; }
+      if (!account) { show("Query account is disabled or not configured"); return; }
       const [result] = await queryAccounts([account], config, ctx, controller.signal);
       if (result) show(renderFooter(result));
     } catch {
       // Raw exceptions may contain credentials. Details remain in the explicit query command.
-      show("配置或查询失败 · /usage query 查看");
+      show("Configuration or query failed · Run /usage query for details");
     } finally {
       if (this.pending === controller) this.pending = undefined;
     }

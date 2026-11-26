@@ -36,13 +36,13 @@ export function isApiAccount(ctx: ExtensionContext, account: Account): boolean {
 export async function resolveAuth(ctx: ExtensionContext, provider: string, tokenEnv?: string): Promise<QueryAuth> {
   if (tokenEnv) {
     const token = process.env[tokenEnv];
-    if (!token) throw new UsageError("missing-auth", `请设置环境变量 ${tokenEnv}。`);
+    if (!token) throw new UsageError("missing-auth", `Set the ${tokenEnv} environment variable.`);
     const metadata = openAIMetadata(token);
     return { token, oauth: Boolean(metadata.openAIDirect || metadata.accountId || token.startsWith("sk-ant-oat")), ...metadata };
   }
   let resolved;
   try { resolved = await ctx.modelRegistry.getProviderAuth(provider); }
-  catch { throw new UsageError("missing-auth", "Pi 认证解析或刷新失败，请重新 /login 对应提供商。"); }
+  catch { throw new UsageError("missing-auth", "Pi could not resolve or refresh authentication. Run /login for this provider again."); }
   const headers: Record<string, string> = {};
   for (const [key, value] of Object.entries(resolved?.auth.headers ?? {})) {
     if (typeof value === "string") headers[key] = value;
@@ -56,11 +56,11 @@ export async function resolveAuth(ctx: ExtensionContext, provider: string, token
     const stored = readStoredCredential(provider);
     if (stored?.type === "oauth") {
       if (text(stored.enterpriseUrl))
-        throw new UsageError("unsupported", "Copilot Enterprise 自定义域名请使用 HTTP 自定义查询配置。");
+        throw new UsageError("unsupported", "Configure a custom HTTP query for a custom Copilot Enterprise domain.");
       token = stored.refresh;
     }
   }
-  if (!token) throw new UsageError("missing-auth", `未找到 ${provider} 的可用凭据，请先 /login 或配置 tokenEnv。`);
+  if (!token) throw new UsageError("missing-auth", `No usable credentials found for ${provider}. Run /login or configure tokenEnv.`);
   return { token, oauth, ...openAIMetadata(token),
     // Current Pi's openai OAuth flow is the direct API grant. This fallback
     // also covers opaque access tokens without inspecting stored credentials.

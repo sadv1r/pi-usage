@@ -24,12 +24,12 @@ function field(root: unknown, f?: Field): unknown {
 function interpolate(value: unknown, token: string): unknown {
   if (typeof value === "string") return value.replace(/\$\{([^}]+)\}/g, (_match, key: string) => {
     if (key === "token") {
-      if (!token) throw new UsageError("missing-auth", "自定义请求引用了 ${token}，但未启用 usePiAuth 或 tokenEnv。");
+      if (!token) throw new UsageError("missing-auth", "The custom request references ${token}, but neither usePiAuth nor tokenEnv is enabled.");
       return token;
     }
-    if (!/^env:[A-Za-z_][A-Za-z0-9_]*$/.test(key)) throw new UsageError("error", "请求模板只支持 ${token} 和 ${env:NAME}。");
+    if (!/^env:[A-Za-z_][A-Za-z0-9_]*$/.test(key)) throw new UsageError("error", "Request templates support only ${token} and ${env:NAME}.");
     const result = process.env[key.slice(4)];
-    if (!result) throw new UsageError("missing-auth", `缺少环境变量 ${key.slice(4)}。`);
+    if (!result) throw new UsageError("missing-auth", `Missing environment variable ${key.slice(4)}.`);
     return result;
   });
   if (Array.isArray(value)) return value.map(v => interpolate(v, token));
@@ -49,11 +49,11 @@ export async function queryCustom(account: Account, auth: QueryAuth | undefined,
     body: expanded.body === undefined ? undefined : JSON.stringify(expanded.body),
   }, signal, request.allowHttp);
   if (mapping.success && atPath(data, mapping.success.path) !== mapping.success.equals)
-    throw new UsageError("error", "接口返回业务失败状态（response.success 未满足）；未解析余额。");
+    throw new UsageError("error", "The API returned an application-level failure (response.success did not match). The balance was not parsed.");
   const metrics: Metric[] = [];
   for (const m of mapping.metrics) {
     const roots = m.itemsPath !== undefined ? array(atPath(data, m.itemsPath)) : [data];
-    if (roots.length > 100) throw new UsageError("error", "自定义查询单个指标最多支持 100 个数组元素。");
+    if (roots.length > 100) throw new UsageError("error", "Each custom-query metric supports at most 100 array items.");
     for (const root of roots) {
       const remaining = numeric(field(root, m.remaining));
       const remainingPercent = numeric(field(root, m.remainingPercent));
@@ -71,10 +71,10 @@ export async function queryCustom(account: Account, auth: QueryAuth | undefined,
       }
     }
   }
-  if (!metrics.length) throw new UsageError("error", "响应中没有匹配到有效余额/配额，请检查字段路径或接口结构。");
+  if (!metrics.length) throw new UsageError("error", "The response contained no valid matching balance or quota. Check the field paths and API response.");
   return {
     metrics,
     plan: text(field(data, mapping.plan)),
-    notes: ["自定义 HTTP 查询"],
+    notes: ["Custom HTTP query"],
   };
 }

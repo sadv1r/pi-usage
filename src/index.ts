@@ -10,20 +10,20 @@ import { UsageError } from "./types.ts";
 
 const HELP = [
   "pi-usage",
-  "/usage                 开关当前会话的底部余额状态栏",
-  "/usage on | off        显式开启 / 关闭状态栏",
-  "/usage refresh         立即刷新已开启的状态栏",
-  "/usage query           详细查询当前模型对应的账户",
-  "/usage all             查询全部已配置账户，最多 4 路并发",
-  "/usage <账户ID/提供商>   查询指定账户或提供商",
-  "/usage list            列出账户与内置适配器",
-  "/usage clear           取消详细查询并清除提示",
-  "/usage help            显示帮助和配置文件路径",
+  "/usage                    Toggle the balance status line for this session",
+  "/usage on | off           Explicitly enable or disable the status line",
+  "/usage refresh            Refresh the enabled status line now",
+  "/usage query              Query accounts for the current model in detail",
+  "/usage all                Query all configured accounts, up to 4 concurrently",
+  "/usage <account/provider> Query a specific account or provider",
+  "/usage list               List accounts and built-in adapters",
+  "/usage clear              Cancel a detailed query and clear its message",
+  "/usage help               Show help and the configuration file path",
   "",
-  "状态栏默认关闭，仅当前会话生效；开启/切换模型时查询，回复结束后最短 60 秒刷新。",
-  "不发送模型请求、不定时轮询、不持久化查询结果；状态栏不会替换 Pi 默认 footer。",
-  "详细结果在可滚动面板中查看；方向键滚动、翻页键翻页、Enter/Esc 关闭。",
-  "RPC 通过通知返回完整结果；无 UI 模式输出到 stderr。",
+  "The status line is disabled by default and applies only to the current session. It queries when enabled or when the model changes, then refreshes no sooner than 60 seconds after a response finishes.",
+  "It makes no model requests, does not poll, and does not persist query results. It does not replace Pi's default footer.",
+  "Detailed results appear in a scrollable panel. Use arrows or page keys to scroll and Enter/Esc to close.",
+  "RPC returns complete results through a notification. Non-UI mode writes to stderr.",
 ];
 function show(ctx: ExtensionContext, lines: string[]): void {
   lines = lines.map(withoutParentheses);
@@ -48,7 +48,7 @@ export default function piUsage(pi: ExtensionAPI): void {
   pi.on("model_select", (_event, ctx) => { void status.refresh(ctx, true); });
   pi.on("agent_settled", (_event, ctx) => { void status.refresh(ctx); });
   pi.registerCommand("usage", {
-    description: "开关底部余额状态栏；/usage [on|off|refresh|query|all|账户ID|list|help|clear]",
+    description: "Toggle the balance status line; /usage [on|off|refresh|query|all|account-id|list|help|clear]",
     getArgumentCompletions: prefix => {
       const items = ["on", "off", "refresh", "query", "all", "list", "help", "clear", ...Object.keys(BUILTINS)];
       return items.filter(item => item.startsWith(prefix)).map(value => ({ value, label: value }));
@@ -56,15 +56,15 @@ export default function piUsage(pi: ExtensionAPI): void {
     handler: async (args, ctx) => {
       const command = args.trim();
       if (!command || command === "on" || command === "off" || command === "refresh") {
-        if (!ctx.hasUI) { show(ctx, ["状态栏需要交互式 UI；无 UI 查询请使用 /usage query。"]); return; }
+        if (!ctx.hasUI) { show(ctx, ["The status line requires an interactive UI. Use /usage query in non-UI mode."]); return; }
         if (command === "refresh") {
-          if (!status.enabled) ctx.ui.notify("余额状态栏尚未开启，请先输入 /usage。", "info");
+          if (!status.enabled) ctx.ui.notify("The balance status line is not enabled. Run /usage first.", "info");
           else void status.refresh(ctx, true);
           return;
         }
         const enabled = command === "on" || (!command && !status.enabled);
         status.setEnabled(ctx, enabled);
-        ctx.ui.notify(enabled ? "余额状态栏已开启；/usage 可关闭。" : "余额状态栏已关闭。", "info");
+        ctx.ui.notify(enabled ? "Balance status line enabled. Run /usage to disable it." : "Balance status line disabled.", "info");
         return;
       }
       if (command === "clear") {
@@ -73,7 +73,7 @@ export default function piUsage(pi: ExtensionAPI): void {
         return;
       }
       if (active) {
-        if (ctx.hasUI) ctx.ui.notify("pi-usage 正在查询，请等待当前查询完成。", "warning");
+        if (ctx.hasUI) ctx.ui.notify("pi-usage is already querying. Wait for the current query to finish.", "warning");
         return;
       }
       const controller = new AbortController();
@@ -81,25 +81,25 @@ export default function piUsage(pi: ExtensionAPI): void {
       const signal = AbortSignal.any([lifetime.signal, controller.signal]);
       try {
         if (command === "help") {
-          await showDetails(ctx, [...HELP, "", `用户配置：${safe(configPath())}`], signal);
+          await showDetails(ctx, [...HELP, "", `User configuration: ${safe(configPath())}`], signal);
           return;
         }
         const config = await loadConfig();
         if (signal.aborted) return;
         if (command === "list") {
           const accounts = accountsFor(config, ctx);
-          await showDetails(ctx, ["pi-usage · 账户", ...accounts.map(a => `  ${safe(a.id)} → ${safe(a.provider)}${a.request ? " · 自定义 HTTP" : BUILTINS[a.adapter ?? a.provider] ? "" : " · 暂无内置查询"}`),
-            "", "内置适配器，* 表示实验性或非公开查询接口：",
+          await showDetails(ctx, ["pi-usage · Accounts", ...accounts.map(a => `  ${safe(a.id)} → ${safe(a.provider)}${a.request ? " · custom HTTP" : BUILTINS[a.adapter ?? a.provider] ? "" : " · no built-in query"}`),
+            "", "Built-in adapters; * marks experimental or private query APIs:",
             ...Object.entries(BUILTINS).map(([id, info]) => `  ${id}${info.experimental ? " *" : ""}`),
-            "", `配置文件：${safe(configPath())}`, "多个自定义账户可使用不同 id、相同 provider。"], signal);
+            "", `Configuration file: ${safe(configPath())}`, "Custom accounts may use different IDs with the same provider."], signal);
           return;
         }
         const selected = selectAccounts(config, ctx, command === "query" ? undefined : command);
         if (!selected.length) {
-          show(ctx, ["pi-usage：没有可查询账户。请先 /login、选择模型，或添加用户级配置。", `配置文件：${safe(configPath())}`, "/usage list 查看账户；/usage help 查看帮助。"]);
+          show(ctx, ["pi-usage: no queryable accounts. Log in, select a model, or add user-level configuration.", `Configuration file: ${safe(configPath())}`, "Run /usage list to see accounts or /usage help for help."]);
           return;
         }
-        show(ctx, [`pi-usage · 正在查询 ${selected.length} 个账户…`]);
+        show(ctx, [`pi-usage · Querying ${selected.length} account${selected.length === 1 ? "" : "s"}…`]);
         const results = await queryAccounts(selected, config, ctx, signal);
         if (signal.aborted) return;
         if (results.some(result => result.auth === "api")) {
@@ -109,7 +109,7 @@ export default function piUsage(pi: ExtensionAPI): void {
         }
         await showDetails(ctx, renderResults(results), signal);
       } catch (error) {
-        if (!signal.aborted) show(ctx, [`pi-usage：${safe(error instanceof UsageError ? error.message : "配置读取或查询初始化失败；未显示原始异常以保护凭据。")}`]);
+        if (!signal.aborted) show(ctx, [`pi-usage: ${safe(error instanceof UsageError ? error.message : "Failed to read configuration or initialize the query. Raw errors are hidden to protect credentials.")}`]);
       } finally { if (active === controller) active = undefined; }
     },
   });
